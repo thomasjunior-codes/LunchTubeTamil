@@ -1,70 +1,124 @@
 {
-  "_comment": "Edit this list to add or remove channels. 'id' is the YouTube channel ID (UC...). Videos are kept only if their length is between minMinutes and maxMinutes (maxMinutes keeps full-length films out), their title does not match titleExclude, and - for channels that also post TV shows - the title matches that channel's titleInclude. Both are case-insensitive regular expressions.",
+  "_comment": "Edit this list to add or remove channels. 'id' is the YouTube channel ID (UC...). Videos are kept only if their length is between minMinutes and maxMinutes (maxMinutes keeps full-length films out), their title does not match titleExclude, and - for channels that also post other content - the title matches that channel's optional titleInclude. Both are case-insensitive regular expressions.",
   "minMinutes": 15,
   "maxMinutes": 120,
-  "retentionDays": 365,
-  "maxVideos": 3000,
+  "retentionDays": 3650,
+  "maxVideos": 6000,
+  "titleExclude": "full movie|full film|full show|full episode|episode|serial|cartoon|kids|box office|buzz|facts|promo|trailer|teaser|jukebox|video songs?|lyric|news|interview|review|shorts|behind the scenes|making of|vlog|podcast|reaction|live ?stream|press meet|success meet|audio launch|bgm|\\bep[ .-]?\\d+|\\bs\\d+ ?ep|season|top cooku|gymkhana",
   "channels": [
     {
-      "name": "Tamil Comedy Scenes",
-      "id": "UChK3pCi0rVa58MdkcNdNK2w"
-    },
-    {
-      "name": "Rajshri Tamil",
-      "id": "UCx90XU2NsIhcc-XR3mlzv8A"
-    },
-    {
-      "name": "Raj Television",
-      "id": "UCo6XUuu19Kh1WCorvh-3vQA",
-      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
-    },
-    {
-      "name": "Sun TV",
-      "id": "UCBnxEdpoZwstJqC1yZpOjRA",
-      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
-    },
-    {
       "name": "Sun NXT",
+      "handle": "@Sunnxt",
       "id": "UCials1wQnEN_NykYZr1048w",
-      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "AP International",
+      "handle": "@apinternational",
+      "id": "UChtEvBpe2GQkVzzxvMLLUHA"
+    },
+    {
+      "name": "Ayngaran",
+      "handle": "@Ayngaraninternational",
+      "id": "UCGjn3ZbkkNcQaj00qwJ0DYQ"
+    },
+    {
+      "name": "Sony Music South",
+      "handle": "@SonyMusicSouthOfficial",
+      "id": "UCn4rEMqKtwBQ6-oEwbd4PcA",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "Adithya TV",
+      "handle": "@AdithyaTV",
+      "id": "UCx2NCyudktBrTSdgvlY3weg",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "KTV",
+      "handle": "@KTVTAMIL",
+      "id": "UCdQZ9mJQ48yR_GCKBlrX5wQ",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "Jaya TV",
+      "handle": "@jayatv",
+      "id": "UCK-VqZSMAUhgkMnZADVBGaA",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "Kalaippuli S Thanu (V Creations)",
+      "handle": "@KalaippuliSThanuOfficial",
+      "id": "UClqoU3DHuKFsYCCLXUNUE1g",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
     },
     {
       "name": "United India Exporters - Tamil Scenes",
+      "handle": "@unitedindiaexporters-tamil9429",
       "id": "UCU1km3Y4PKSMB3KctqERm1Q"
     },
     {
-      "name": "API Tamil Hits",
-      "id": "UCzUqvyN17Lz5eSansngYRew"
-    },
-    {
       "name": "API Tamil Comedy",
+      "handle": "@apitamilcomedy",
       "id": "UCJbu1cqzQKfGi1fflY5x6vg"
     },
     {
-      "name": "Good Luck Videos",
-      "id": "UCQQ_djOf07WLHjOLH9cHKVw"
+      "name": "Pyramid Glitz",
+      "handle": "@PyramidGlitz",
+      "id": "UCFVu6JTv-SHTRwQTL6N-6Rg"
     },
     {
-      "name": "All Time Hit Comedy",
-      "id": "UCFiaXibzc1HgY3YoNM3cTtA"
+      "name": "Pyramid Comedy Clips",
+      "handle": "@pyramid_comedyclips",
+      "id": "UCCPzQAtMs8JbfeCS9Iq2RHg"
     },
     {
-      "name": "Ayngaran Tamil Movie Comedy",
-      "id": "UCsBqRzkNA4j1AKgNjiEO60g"
+      "name": "Eros Universe South",
+      "handle": "@ErosUniverseSouth",
+      "id": "UCnS5MV3PRAgTGu2Y2DdGhfQ",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
     },
     {
-      "name": "Tamil Romantic Talkies",
-      "id": "UCOQA79NWd8-2HC_72RXhTUQ",
-      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
+      "name": "Shree Raajalakshmi Films (Thenappan P)",
+      "handle": "@shreeraajalakshmifilms",
+      "id": "UCz4QOFDtw6LefH6UbQjJpxg",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
     },
     {
-      "name": "Pyramid Glitz Comedy",
-      "id": "UCN4SpqL3qJ8CBbGPM58l3nQ"
+      "name": "Prime Video India",
+      "handle": "@PrimeVideoIN",
+      "id": "UC4zWG9LccdWGUlF77LZ8toA",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
     },
     {
-      "name": "Best Tamil Scenes",
-      "id": "UC4ituBLcKoD6aPkpe72GFRA"
+      "name": "Netflix India",
+      "handle": "@NetflixIndiaOfficial",
+      "id": "UCZSNzBgFub_WWil6TOTYwAg",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "Wunderbar Films",
+      "handle": "@wunderbarstudios",
+      "id": "UCIx3RWYwikMlDiJeCEUbfEA",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "AGS Entertainment",
+      "handle": "@agsentertainment",
+      "id": "UC9WXzTgk10ncJX1eOxHElCg",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "Raaj Kamal Films International",
+      "handle": "@rkfi",
+      "id": "UC_gXhnzeF5_XIFn4gx_bocg",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+    },
+    {
+      "name": "Khafa Entertainment",
+      "handle": "@KhafaEntertainment",
+      "id": "UCaUZHrc5dm_1fCSdaTmr6wA",
+      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
     }
-  ],
-  "titleExclude": "full movie|full film|full show|full episode|episode|serial|cartoon|kids|box office|buzz|facts|promo|trailer|teaser|jukebox|video songs?|news|interview|review|shorts"
+  ]
 }

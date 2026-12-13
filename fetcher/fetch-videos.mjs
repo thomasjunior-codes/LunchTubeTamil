@@ -10,6 +10,8 @@
 //
 //   node fetcher/fetch-videos.mjs            # normal run
 //   node fetcher/fetch-videos.mjs --verbose  # per-video log
+//   node fetcher/fetch-videos.mjs --backfill=1000   # also scan each channel's whole upload history
+//                                                    (newest first, up to N videos per channel)
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -21,6 +23,10 @@ const OUT = join(ROOT, 'web', 'data', 'videos.json');
 const PUBLISHED = join(ROOT, 'docs', 'library', 'videos.json'); // what the app downloads (GitHub Pages)
 const SEEN = join(ROOT, 'fetcher', 'seen.json'); // id -> seconds, for videos that were too short/long
 const VERBOSE = process.argv.includes('--verbose');
+const BACKFILL = (() => {
+  const a = process.argv.find((x) => x.startsWith('--backfill'));
+  return a ? Number(a.split('=')[1]) || 600 : 0;
+})();
 
 const HEADERS = {
   'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36',
@@ -94,7 +100,74 @@ function cleanCaption(text) {
     .map((l) => l.trim())
     .filter((l) => l && !/^https?:\/\//i.test(l))
     .join(' ');
-  return firstBlock.length > 280 ? firstBlock.slice(0, 277).trimEnd() + '…' : firstBlock;
+  return firstBlock.length > 200 ? firstBlock.slice(0, 197).trimEnd() + '…' : firstBlock;
+}
+
+// ---------- full upload history (the RSS feed only has the latest 15) ----------
+const hms = (s) => s.split(':').reduce((t, p) => t * 60 + Number(p), 0);
+const AGO = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2629800, year: 31557600 };
+function agoToIso(text) {
+  const m = /(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago/i.exec(text || '');
+  return m ? new Date(Date.now() - Number(m[1]) * AGO[m[2].toLowerCase()] * 1000).toISOString() : null;
+}
+const findFirst = (o, pred) => {
+  if (!o || typeof o !== 'object') return null;
+  if (pred(o)) return o;
+  for (const k in o) { const r = findFirst(o[k], pred); if (r) return r; }
+  return null;
+};
+
+// YouTube serves videos either as videoRenderer or as lockupViewModel; read both.
+function parseItems(items) {
+  const videos = [];
+  let token = null;
+  for (const it of items || []) {
+    const t = it.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+    if (t) token = t;
+    const c = it.richItemRenderer?.content || it;
+    if (c.videoRenderer?.lengthText?.simpleText) {
+      const v = c.videoRenderer;
+      videos.push({ id: v.videoId, title: (v.title?.runs || []).map((r) => r.text).join(''), len: v.lengthText.simpleText, ago: v.publishedTimeText?.simpleText || '', caption: (v.descriptionSnippet?.runs || []).map((r) => r.text).join('') });
+    } else if (c.lockupViewModel?.contentId && /VIDEO/.test(c.lockupViewModel.contentType || '')) {
+      const l = c.lockupViewModel;
+      const badge = findFirst(l.contentImage, (o) => /^\d+(:\d{2}){1,2}$/.test(o.thumbnailBadgeViewModel?.text || ''));
+      const ago = findFirst(l.metadata, (o) => /ago$/.test(o.text?.content || ''));
+      if (!badge) continue; // live stream / premiere without a length
+      videos.push({ id: l.contentId, title: l.metadata?.lockupMetadataViewModel?.title?.content || '', len: badge.thumbnailBadgeViewModel.text, ago: ago?.text?.content || '', caption: '' });
+    }
+  }
+  return { videos, token };
+}
+
+async function* uploadPages(channelId, maxVideos) {
+  const html = await getText(`https://www.youtube.com/channel/${channelId}/videos`);
+  const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1];
+  const ver = (html.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION":"([^"]+)"/) || [])[1];
+  const data = JSON.parse((html.match(/var ytInitialData = (\{.*?\});<\/script>/s) || [])[1] || 'null');
+  const grid = findFirst(data, (o) => o.richGridRenderer)?.richGridRenderer;
+  let page = parseItems(grid?.contents);
+  let seen = 0;
+  while (true) {
+    seen += page.videos.length;
+    yield page.videos;
+    if (!page.token || seen >= maxVideos || !key) return;
+    await sleep(350);
+    let items;
+    for (let i = 0; i < 3 && !items; i++) {
+      try {
+        const r = await fetch(`https://www.youtube.com/youtubei/v1/browse?key=${key}&prettyPrint=false`, {
+          method: 'POST',
+          headers: { ...HEADERS, 'content-type': 'application/json' },
+          body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver, hl: 'en', gl: 'IN' } }, continuation: page.token }),
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        items = (j.onResponseReceivedActions || []).flatMap((a) => a.appendContinuationItemsAction?.continuationItems || []);
+      } catch { await sleep(1500 * (i + 1)); }
+    }
+    if (!items) return;
+    page = parseItems(items);
+  }
 }
 
 const rx = (src) => (src ? new RegExp(src, 'i') : null);
@@ -114,11 +187,35 @@ async function main() {
   const added = [];
   let okChannels = 0;
 
-  const queue = [...cfg.channels];
+  async function backfillChannel(ch) {
+    const st = { scanned: 0, window: 0, titleDropped: 0, added: 0 };
+    const dropped = [];
+    try {
+      for await (const vids of uploadPages(ch.id, BACKFILL)) {
+        for (const v of vids) {
+          st.scanned++;
+          const secs = hms(v.len);
+          if (secs < minSec || secs > maxSec) continue;
+          st.window++;
+          if (!titleOk(ch, v.title)) { st.titleDropped++; if (dropped.length < 3) dropped.push(v.title.slice(0, 70)); continue; }
+          if (byId.has(v.id)) continue;
+          byId.set(v.id, { id: v.id, title: v.title, channel: ch.name, channelId: ch.id, published: agoToIso(v.ago) || new Date().toISOString(), durationSec: secs, thumb: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, caption: cleanCaption(v.caption) });
+          added.push(byId.get(v.id));
+          st.added++;
+        }
+      }
+    } catch (e) { console.warn(`! ${ch.name}: backfill stopped (${e.message})`); }
+    console.log(`[backfill] ${ch.name}: scanned ${st.scanned}, ${st.window} in length window, ${st.titleDropped} dropped by title, ${st.added} added`);
+    if (VERBOSE && dropped.length) console.log('   dropped e.g.:', dropped.join(' | '));
+  }
+
+  const only = process.env.LT_ONLY ? new RegExp(process.env.LT_ONLY, 'i') : null; // e.g. LT_ONLY="sun nxt" to test one channel
+  const queue = cfg.channels.filter((c) => !only || only.test(c.name));
   const worker = async () => {
     for (let ch; (ch = queue.shift()); ) await doChannel(ch);
   };
   const doChannel = async (ch) => {
+    if (BACKFILL) await backfillChannel(ch);
     let entries;
     try {
       entries = parseFeed(await getText(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`));
