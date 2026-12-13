@@ -35,7 +35,7 @@ The app downloads the list from `dataUrl` in `web/config.js` (GitHub Pages, HTTP
 
 ## Publishing on GitHub (one-time)
 
-1. Create a **public** repo (assumed: `Sudumann/LunchTubeTamil`) inside its own folder and push this project. If the owner or name differs, update `dataUrl` and `ingest.repo` in `web/config.js` and rebuild.
+1. Create a **public** repo (`thomasjunior-codes/LunchTubeTamil`, already set as this folder's `origin`) and push this project. If the owner or name differs, update `dataUrl` and `ingest.repo` in `web/config.js` and rebuild.
 2. Settings → Pages → Source: **GitHub Actions**.
 3. Run the **Daily video fetch** workflow once (Actions tab → Run workflow). The site then lives at `https://<owner>.github.io/<repo>/`: the dashboard at `/` and the library at `/library/videos.json`.
 4. Repo → Watch → set notifications to **Ignore** (each usage batch is an issue and would otherwise e-mail you).
