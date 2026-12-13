@@ -4,7 +4,7 @@
   "maxMinutes": 120,
   "retentionDays": 3650,
   "maxVideos": 6000,
-  "titleExclude": "full movie|full film|full show|full episode|episode|serial|cartoon|kids|box office|buzz|facts|promo|trailer|teaser|jukebox|video songs?|lyric|news|interview|review|shorts|behind the scenes|making of|vlog|podcast|reaction|live ?stream|press meet|success meet|audio launch|bgm|\\bep[ .-]?\\d+|\\bs\\d+ ?ep|season|top cooku|gymkhana",
+  "titleExclude": "full movie|full film|full show|full episode|episode|serial|cartoon|kids|box office|buzz|facts|promo|trailer|teaser|jukebox|video songs?|lyric|news|interview|review|shorts|behind the scenes|making of|vlog|podcast|reaction|live ?stream|press meet|success meet|audio launch|bgm|\\bep[ .-]?\\d+|\\bs\\d+ ?ep|season|top cooku|gymkhana|songs?\\b|பாடல்|பாடல்கள்|juke ?box|mixtape|playlist|melodies|deivam|dheivam|devotional|bhakti|bakthi|பக்தி|ஆன்மீகம்|கந்த சஷ்டி|சுப்ரபாதம்|ஸ்லோகம்|aalayam darisanam",
   "channels": [
     {
       "name": "Sun NXT",
@@ -63,6 +63,11 @@
       "id": "UCJbu1cqzQKfGi1fflY5x6vg"
     },
     {
+      "name": "API Tamil Hits",
+      "handle": "@APITamilHits",
+      "id": "UCzUqvyN17Lz5eSansngYRew"
+    },
+    {
       "name": "Pyramid Glitz",
       "handle": "@PyramidGlitz",
       "id": "UCFVu6JTv-SHTRwQTL6N-6Rg"
@@ -76,7 +81,7 @@
       "name": "Eros Universe South",
       "handle": "@ErosUniverseSouth",
       "id": "UCnS5MV3PRAgTGu2Y2DdGhfQ",
-      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+      "titleInclude": "tamil|[\\u0b80-\\u0bff]"
     },
     {
       "name": "Shree Raajalakshmi Films (Thenappan P)",
@@ -94,7 +99,7 @@
       "name": "Netflix India",
       "handle": "@NetflixIndiaOfficial",
       "id": "UCZSNzBgFub_WWil6TOTYwAg",
-      "titleInclude": "scenes?|comedy|rally|compilation|back[- ]to[- ]back|marathon|climax|fight|non-?stop|best of"
+      "titleInclude": "tamil|[\\u0b80-\\u0bff]"
     },
     {
       "name": "Wunderbar Films",

@@ -23,6 +23,7 @@ const OUT = join(ROOT, 'web', 'data', 'videos.json');
 const PUBLISHED = join(ROOT, 'docs', 'library', 'videos.json'); // what the app downloads (GitHub Pages)
 const SEEN = join(ROOT, 'fetcher', 'seen.json'); // id -> seconds, for videos that were too short/long
 const VERBOSE = process.argv.includes('--verbose');
+const OFFLINE = process.argv.includes('--offline'); // no network: just re-apply the filters to the saved list
 const BACKFILL = (() => {
   const a = process.argv.find((x) => x.startsWith('--backfill'));
   return a ? Number(a.split('=')[1]) || 600 : 0;
@@ -210,7 +211,7 @@ async function main() {
   }
 
   const only = process.env.LT_ONLY ? new RegExp(process.env.LT_ONLY, 'i') : null; // e.g. LT_ONLY="sun nxt" to test one channel
-  const queue = cfg.channels.filter((c) => !only || only.test(c.name));
+  const queue = OFFLINE ? [] : cfg.channels.filter((c) => !only || only.test(c.name));
   const worker = async () => {
     for (let ch; (ch = queue.shift()); ) await doChannel(ch);
   };
@@ -259,7 +260,7 @@ async function main() {
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
 
-  if (okChannels === 0) throw new Error('No channel feed could be read; keeping the old list.');
+  if (!OFFLINE && okChannels === 0) throw new Error('No channel feed could be read; keeping the old list.');
 
   // keep only channels that are still configured, drop very old uploads, cap the size
   const live = new Set(cfg.channels.map((c) => c.id));
