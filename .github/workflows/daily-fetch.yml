@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: '30 0 * * *'   # every day 00:30 UTC (06:00 IST), before lunch
   workflow_dispatch:        # "Run workflow" button for a manual refresh
+    inputs:
+      backfill:
+        description: 'Scan the last N uploads of every channel (use 2500 the first time; 0 = only the newest 15)'
+        default: '0'
 
 permissions:
   contents: write
@@ -27,7 +31,10 @@ jobs:
         with:
           node-version: 22
       - name: Collect new videos
-        run: node fetcher/fetch-videos.mjs
+        env:
+          BACKFILL: ${{ inputs.backfill }}
+        run: |
+          if [ -n "$BACKFILL" ] && [ "$BACKFILL" != "0" ]; then node fetcher/fetch-videos.mjs --backfill="$BACKFILL"; else node fetcher/fetch-videos.mjs; fi
       - name: Commit the refreshed list
         run: |
           git config user.name "lunchtube-bot"
