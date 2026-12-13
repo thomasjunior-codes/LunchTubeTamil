@@ -44,30 +44,51 @@
     } finally { clearTimeout(t); }
   }
 
+  let source = 'bundled'; // where the list in use came from: live (downloaded now) | saved (last download) | bundled (inside the app)
+  let lastCheck = Date.now();
+
   async function load() {
     let best = null;
-    try { best = newer(best, store.get('lt.data', null)); } catch { /* none cached */ }
+    const saved = store.get('lt.data', null);
+    best = newer(best, saved);
     try { best = newer(best, await getJson('data/videos.json')); } catch { /* bundled copy missing */ }
-    if (valid(best)) use(best);
-
-    if (CFG.dataUrl) {
-      try {
-        const remote = await getJson(CFG.dataUrl);
-        if (valid(remote) && remote !== best && (!valid(best) || Date.parse(remote.updatedAt) > Date.parse(best.updatedAt))) {
-          store.set('lt.data', remote);
-          use(remote);
-        }
-      } catch { /* offline: keep what we have */ }
-    }
+    if (valid(best)) { source = best === saved ? 'saved' : 'bundled'; use(best); }
+    await checkRemote();
     if (!valid(data)) { $('count').textContent = 'No videos yet. Connect to the internet and reopen the app.'; }
   }
+
+  // download the daily list from the GitHub Pages site (HTTPS) and use it if it is newer
+  async function checkRemote() {
+    if (!CFG.dataUrl) return;
+    lastCheck = Date.now();
+    try {
+      const remote = await getJson(CFG.dataUrl, 25000);
+      if (!valid(remote)) throw new Error('empty list');
+      if (!valid(data) || Date.parse(remote.updatedAt) > Date.parse(data.updatedAt)) {
+        store.set('lt.data', remote);
+        use(remote);
+      }
+      source = 'live';
+    } catch { /* offline or site unreachable: keep the copy we have */ }
+    paintUpdated();
+  }
+
+  function paintUpdated() {
+    const d = data.updatedAt ? new Date(data.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+    const tag = { live: 'live', saved: 'saved copy', bundled: 'offline copy' }[source];
+    $('updated').textContent = d ? `list updated ${d} · ${tag}` : '';
+  }
+
+  // coming back to the app after a while: look for a newer list
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastCheck > 30 * 60 * 1000) checkRemote();
+  });
 
   function use(d) {
     data = d;
     buildFilters();
     rebuildDeck();
-    const when = d.updatedAt ? new Date(d.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
-    $('updated').textContent = when ? `list updated ${when}` : '';
+    paintUpdated();
   }
 
   // ---------- filters / deck ----------
