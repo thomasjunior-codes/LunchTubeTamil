@@ -31,6 +31,8 @@ node fetcher/fetch-videos.mjs
 
 The first run takes a few minutes (it checks every video's length); later runs only check new uploads.
 
+**When it runs on GitHub** (workflow *Update video library*): on every push to `main`, every day at 06:00 IST, and on demand (Actions → Run workflow). It adds the newest uploads, prunes anything the title filters now reject, commits the refreshed list as `lunchtube-bot` and redeploys the site, so `git pull` before your next push. A channel added to `channels.json` is scanned through its whole upload history automatically on its first run (`fetcher/state.json` remembers which channels are done). To rescan everything, run the workflow manually with `backfill` = 2500.
+
 The app downloads the list from `dataUrl` in `web/config.js` (GitHub Pages, HTTPS only) when it opens, keeps the last copy it got, and falls back to the list bundled in the APK when offline.
 
 ## Publishing on GitHub (one-time)

@@ -21,6 +21,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = join(ROOT, 'channels.json');
 const OUT = join(ROOT, 'web', 'data', 'videos.json');
 const PUBLISHED = join(ROOT, 'docs', 'library', 'videos.json'); // what the app downloads (GitHub Pages)
+const STATE = join(ROOT, 'fetcher', 'state.json'); // which channels already had their full history scanned
+const AUTO_DEEP = 2500; // new channels get this many past uploads scanned automatically
 const SEEN = join(ROOT, 'fetcher', 'seen.json'); // id -> seconds, for videos that were too short/long
 const VERBOSE = process.argv.includes('--verbose');
 const OFFLINE = process.argv.includes('--offline'); // no network: just re-apply the filters to the saved list
@@ -184,15 +186,16 @@ async function main() {
 
   const old = await readJson(OUT, { videos: [] });
   const seen = await readJson(SEEN, {});
+  const state = await readJson(STATE, { backfilled: {} });
   const byId = new Map(old.videos.map((v) => [v.id, v]));
   const added = [];
   let okChannels = 0;
 
-  async function backfillChannel(ch) {
+  async function backfillChannel(ch, limit) {
     const st = { scanned: 0, window: 0, titleDropped: 0, added: 0 };
     const dropped = [];
     try {
-      for await (const vids of uploadPages(ch.id, BACKFILL)) {
+      for await (const vids of uploadPages(ch.id, limit)) {
         for (const v of vids) {
           st.scanned++;
           const secs = hms(v.len);
@@ -205,6 +208,7 @@ async function main() {
           st.added++;
         }
       }
+      state.backfilled[ch.id] = new Date().toISOString(); // full history scanned: later runs only need the newest uploads
     } catch (e) { console.warn(`! ${ch.name}: backfill stopped (${e.message})`); }
     console.log(`[backfill] ${ch.name}: scanned ${st.scanned}, ${st.window} in length window, ${st.titleDropped} dropped by title, ${st.added} added`);
     if (VERBOSE && dropped.length) console.log('   dropped e.g.:', dropped.join(' | '));
@@ -216,7 +220,9 @@ async function main() {
     for (let ch; (ch = queue.shift()); ) await doChannel(ch);
   };
   const doChannel = async (ch) => {
-    if (BACKFILL) await backfillChannel(ch);
+    // --backfill=N rescans everything; a channel never scanned before (e.g. just added to channels.json) is scanned automatically
+    const deep = BACKFILL || (!OFFLINE && !state.backfilled[ch.id] ? AUTO_DEEP : 0);
+    if (deep) await backfillChannel(ch, deep);
     let entries;
     try {
       entries = parseFeed(await getText(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`));
@@ -286,6 +292,7 @@ async function main() {
   const seenKeys = Object.keys(seen);
   if (seenKeys.length > 20000) for (const k of seenKeys.slice(0, seenKeys.length - 20000)) delete seen[k];
   await writeFile(SEEN, JSON.stringify(seen) + '\n');
+  await writeFile(STATE, JSON.stringify(state, null, 1) + '\n');
 
   console.log(`\nDone: ${added.length} new, ${videos.length} total -> web/data/videos.json`);
 }
