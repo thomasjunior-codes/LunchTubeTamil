@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<title>Lunch Tube Tamil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">▶</span>
+      <div>
+        <h1>Lunch Tube <span class="ta">தமிழ்</span></h1>
+        <p class="tag">Stop scrolling. Start eating.</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- HOME -->
+  <main id="home" class="screen active">
+    <p class="hello" id="count">Loading videos…</p>
+
+    <button id="btnRandom" class="big primary" disabled>
+      <span class="ico">🎲</span>
+      <span class="txt"><b>Surprise me</b><small>Opens a random video in YouTube</small></span>
+    </button>
+
+    <button id="btnBrowse" class="big" disabled>
+      <span class="ico">🖼️</span>
+      <span class="txt"><b>Show me one first</b><small>See the thumbnail, then decide</small></span>
+    </button>
+
+    <section class="filters" aria-label="Filters">
+      <div class="chips" id="lenChips" role="group" aria-label="Length"></div>
+      <label class="sel">
+        <span>Channel</span>
+        <select id="chanSel"></select>
+      </label>
+    </section>
+  </main>
+
+  <!-- BROWSE -->
+  <section id="browse" class="screen">
+    <article class="card" id="card">
+      <a class="thumbwrap" id="thumbLink" href="#" aria-label="Play video">
+        <img id="thumb" alt="" referrerpolicy="no-referrer">
+        <span class="dur" id="dur"></span>
+        <span class="play" aria-hidden="true">▶</span>
+      </a>
+      <div class="meta">
+        <h2 id="vTitle"></h2>
+        <p class="chan" id="vChan"></p>
+        <p class="cap" id="vCap"></p>
+      </div>
+    </article>
+    <div class="actions">
+      <button id="btnNext" class="act">↻ Another one</button>
+      <button id="btnWatch" class="act go">▶ Watch on YouTube</button>
+    </div>
+    <button id="btnHome" class="link">← Back</button>
+  </section>
+
+  <p id="empty" class="empty" hidden>No videos match these filters.</p>
+
+  <footer class="foot">
+    <img class="sudu" src="assets/sudumann-light.svg" alt="SUDUMANN">
+    <p>A SUDUMANN app · <span id="updated"></span></p>
+    <p><a href="#" id="privacy">Privacy Policy · தனியுரிமைக் கொள்கை</a></p>
+    <p><a href="#" id="stats" hidden></a></p>
+  </footer>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script src="config.local.js"></script>
+<script src="keys.js"></script>
+<script src="telemetry.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

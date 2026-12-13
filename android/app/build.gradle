@@ -1,0 +1,84 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The app itself is the web page one folder up (../web). Every build copies it
+// into the APK's assets, so the APK always ships the current page plus the
+// latest bundled video list (web/data/videos.json).
+def webRoot = new File(rootProject.projectDir.parentFile, 'web')
+def webAssets = layout.buildDirectory.dir('generated/web-assets')
+
+// Usage stats: android/ingest.properties (never committed) holds  ingestToken=<fine-grained GitHub token>.
+// The token is written only into the APK's copy of config.local.js. Without the file, stats stay off.
+def ingestProps = new Properties()
+def ingestFile = rootProject.file('ingest.properties')
+if (ingestFile.exists()) ingestFile.withInputStream { ingestProps.load(it) }
+
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from(webRoot)
+    into webAssets.map { it.dir('app') }
+    if (ingestFile.exists()) inputs.file(ingestFile)
+    doLast {
+        def token = (ingestProps['ingestToken'] ?: '').trim()
+        new File(webAssets.get().asFile, 'app/config.local.js').text =
+            "window.LUNCHTUBE_LOCAL = { ingestToken: '" + token.replace("'", "") + "' };\n"
+    }
+}
+
+// Release signing: put keystore.properties next to settings.gradle (it stays out of git):
+//   storeFile=lunchtube-release.jks
+//   storePassword=...
+//   keyAlias=lunchtube
+//   keyPassword=...
+def keyProps = new Properties()
+def keyFile = rootProject.file('keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace 'com.sudumann.lunchtubetamil'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.sudumann.lunchtubetamil'
+        minSdk 26
+        targetSdk 36
+        versionCode 2
+        versionName '1.1.0'
+    }
+
+    signingConfigs {
+        if (keyFile.exists()) {
+            release {
+                storeFile rootProject.file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keyFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += webAssets
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+tasks.named('preBuild') { dependsOn copyWeb }

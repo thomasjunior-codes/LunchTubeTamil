@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Lunch Tube Tamil · Admin</title>
+<style>
+  :root { --bg:#0b0b0e; --panel:#16161b; --line:#2a2a33; --text:#f4f4f6; --muted:#9a9aa6; --red:#ec1c2e; --red2:#b80012; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { min-height:100vh; display:grid; place-items:center; padding:20px; }
+  .box { width:100%; max-width:380px; background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:26px 22px; }
+  .logo { width:44px; height:44px; border-radius:13px; background:linear-gradient(180deg,var(--red),var(--red2)); display:grid; place-items:center; font-size:20px; padding-left:3px; margin-bottom:14px; }
+  h1 { margin:0 0 4px; font-size:1.25rem; }
+  p.sub { margin:0 0 20px; color:var(--muted); font-size:.88rem; }
+  label { display:block; font-size:.8rem; color:var(--muted); margin:12px 0 5px; }
+  input { width:100%; background:#0f0f13; color:var(--text); border:1px solid var(--line); border-radius:12px; padding:13px 14px; font:inherit; font-size:1rem; }
+  input:focus { outline:2px solid var(--red); outline-offset:1px; }
+  button { width:100%; margin-top:20px; padding:14px; border:0; border-radius:12px; font:inherit; font-weight:700; font-size:1rem; color:#fff; background:linear-gradient(180deg,var(--red),var(--red2)); cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  #msg { min-height:1.3em; margin:14px 0 0; font-size:.88rem; color:#ff8a93; }
+  .foot { margin-top:22px; text-align:center; color:var(--muted); font-size:.75rem; }
+  .foot img { height:14px; display:block; margin:0 auto 6px; }
+</style>
+</head>
+<body>
+<form class="box" id="f" autocomplete="on">
+  <div class="logo" aria-hidden="true">▶</div>
+  <h1>Lunch Tube Tamil · Admin</h1>
+  <p class="sub">Everything on this site is encrypted. Sign in to decrypt it in your browser.</p>
+  <label for="u">Username</label>
+  <input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+  <label for="p">Password</label>
+  <input id="p" name="password" type="password" autocomplete="current-password" required>
+  <button id="go" type="submit">Unlock</button>
+  <p id="msg" role="status"></p>
+  <div class="foot"><img src="assets/sudumann-light.svg" alt="SUDUMANN">A SUDUMANN app</div>
+</form>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const enc = new TextEncoder();
+  const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  let fails = 0;
+
+  async function derive(user, pass, adm) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(user.trim() + '\u0000' + pass), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64d(adm.salt), iterations: adm.iter }, base, 256);
+    const hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+    const sub = (info) => crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: enc.encode('lunchtube-v1'), info: enc.encode(info) },
+      hk, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return { app: await sub('lunchtube/app/v1'), data: await sub('lunchtube/data/v1') };
+  }
+
+  async function dec(key, env) {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(env.iv) }, key, b64d(env.ct));
+    return new TextDecoder().decode(pt);
+  }
+
+  const getJson = async (url) => {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error(url + ' ' + r.status);
+    return r.json();
+  };
+
+  $('f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = $('go'), msg = $('msg');
+    btn.disabled = true; msg.style.color = '#9a9aa6'; msg.textContent = 'Unlocking…';
+    try {
+      if (!window.isSecureContext || !crypto.subtle) throw new Error('This page must be opened over HTTPS.');
+      const [adm, appEnv, insEnv] = await Promise.all([getJson('admin.json'), getJson('app.enc.json'), getJson('insights.enc.json')]);
+      const keys = await derive($('u').value, $('p').value, adm);
+      let html, ins;
+      try {
+        html = await dec(keys.app, appEnv);
+        ins = JSON.parse(await dec(keys.data, insEnv));
+      } catch {
+        fails++;
+        await new Promise((r) => setTimeout(r, Math.min(8000, 800 * fails)));
+        throw new Error('Wrong username or password.');
+      }
+      window.__LT = {
+        view: ins.view,
+        // fetch + decrypt the latest insights without logging in again
+        reload: async () => JSON.parse(await dec(keys.data, await getJson('insights.enc.json?t=' + Date.now()))).view,
+      };
+      document.open(); document.write(html); document.close();
+    } catch (e) {
+      msg.style.color = '#ff8a93';
+      msg.textContent = e.message || 'Something went wrong.';
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+name: Daily video fetch
+
+on:
+  schedule:
+    - cron: '30 0 * * *'   # every day 00:30 UTC (06:00 IST), before lunch
+  workflow_dispatch:        # "Run workflow" button for a manual refresh
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+# one data job at a time, so the two workflows never push over each other
+concurrency:
+  group: lunchtube-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect new videos
+        run: node fetcher/fetch-videos.mjs
+      - name: Commit the refreshed list
+        run: |
+          git config user.name "lunchtube-bot"
+          git config user.email "lunchtube-bot@users.noreply.github.com"
+          git add web/data/videos.json docs/library/videos.json fetcher/seen.json
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Daily video list update" && git pull --rebase && git push; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4

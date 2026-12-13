@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- red play button above a white lunch bowl, inside the adaptive-icon safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#EC1C2E"
+        android:pathData="M42,25 L42,53 Q42,55 44,54 L68,40.5 Q70,39 68,37.5 L44,24 Q42,23 42,25 Z" />
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M28,60 L80,60 C80,74 69,84 54,84 C39,84 28,74 28,60 Z" />
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M42,86 L66,86 L66,89 L42,89 Z" />
+</vector>

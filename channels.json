@@ -1,0 +1,70 @@
+{
+  "_comment": "Edit this list to add or remove channels. 'id' is the YouTube channel ID (UC...). Videos are kept only if their length is between minMinutes and maxMinutes (maxMinutes keeps full-length films out), their title does not match titleExclude, and - for channels that also post TV shows - the title matches that channel's titleInclude. Both are case-insensitive regular expressions.",
+  "minMinutes": 15,
+  "maxMinutes": 120,
+  "retentionDays": 365,
+  "maxVideos": 3000,
+  "channels": [
+    {
+      "name": "Tamil Comedy Scenes",
+      "id": "UChK3pCi0rVa58MdkcNdNK2w"
+    },
+    {
+      "name": "Rajshri Tamil",
+      "id": "UCx90XU2NsIhcc-XR3mlzv8A"
+    },
+    {
+      "name": "Raj Television",
+      "id": "UCo6XUuu19Kh1WCorvh-3vQA",
+      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
+    },
+    {
+      "name": "Sun TV",
+      "id": "UCBnxEdpoZwstJqC1yZpOjRA",
+      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
+    },
+    {
+      "name": "Sun NXT",
+      "id": "UCials1wQnEN_NykYZr1048w",
+      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
+    },
+    {
+      "name": "United India Exporters - Tamil Scenes",
+      "id": "UCU1km3Y4PKSMB3KctqERm1Q"
+    },
+    {
+      "name": "API Tamil Hits",
+      "id": "UCzUqvyN17Lz5eSansngYRew"
+    },
+    {
+      "name": "API Tamil Comedy",
+      "id": "UCJbu1cqzQKfGi1fflY5x6vg"
+    },
+    {
+      "name": "Good Luck Videos",
+      "id": "UCQQ_djOf07WLHjOLH9cHKVw"
+    },
+    {
+      "name": "All Time Hit Comedy",
+      "id": "UCFiaXibzc1HgY3YoNM3cTtA"
+    },
+    {
+      "name": "Ayngaran Tamil Movie Comedy",
+      "id": "UCsBqRzkNA4j1AKgNjiEO60g"
+    },
+    {
+      "name": "Tamil Romantic Talkies",
+      "id": "UCOQA79NWd8-2HC_72RXhTUQ",
+      "titleInclude": "scenes?|comedy|compilation|back[- ]to[- ]back|marathon|climax|fight"
+    },
+    {
+      "name": "Pyramid Glitz Comedy",
+      "id": "UCN4SpqL3qJ8CBbGPM58l3nQ"
+    },
+    {
+      "name": "Best Tamil Scenes",
+      "id": "UC4ituBLcKoD6aPkpe72GFRA"
+    }
+  ],
+  "titleExclude": "full movie|full film|full show|full episode|episode|serial|cartoon|kids|box office|buzz|facts|promo|trailer|teaser|jukebox|video songs?|news|interview|review|shorts"
+}
