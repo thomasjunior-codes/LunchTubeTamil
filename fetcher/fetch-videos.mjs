@@ -25,6 +25,11 @@ const STATE = join(ROOT, 'fetcher', 'state.json'); // which channels already had
 const AUTO_DEEP = 2500; // new channels get this many past uploads scanned automatically
 const SEEN = join(ROOT, 'fetcher', 'seen.json'); // id -> seconds, for videos that were too short/long
 const VERBOSE = process.argv.includes('--verbose');
+const GEO = (() => { // how many not-yet-checked videos get their country availability checked per run
+  const a = process.argv.find((x) => x.startsWith('--geo'));
+  if (a) return Number(a.split('=')[1]) || 2500;
+  return process.argv.includes('--offline') ? 0 : 2500;
+})();
 const OFFLINE = process.argv.includes('--offline'); // no network: just re-apply the filters to the saved list
 const BACKFILL = (() => {
   const a = process.argv.find((x) => x.startsWith('--backfill'));
@@ -104,6 +109,23 @@ function cleanCaption(text) {
     .filter((l) => l && !/^https?:\/\//i.test(l))
     .join(' ');
   return firstBlock.length > 200 ? firstBlock.slice(0, 197).trimEnd() + '…' : firstBlock;
+}
+
+// ---------- which countries can watch a video ----------
+// The watch page lists every country a video is available in. We store only the exceptions:
+//   x: ''           playable everywhere
+//   x: 'IN,AE'      blocked in these countries
+//   x: '+IN,LK'     playable ONLY in these countries
+//   x: '*'          removed / private (dropped from the library)
+async function geoInfo(id) {
+  const html = await getText(`https://www.youtube.com/watch?v=${id}`);
+  const m = html.match(/var ytInitialPlayerResponse = (\{.*?\});(?:var |<\/script>)/s);
+  if (!m) return null;
+  let j;
+  try { j = JSON.parse(m[1]); } catch { return null; }
+  const mf = j.microformat?.playerMicroformatRenderer;
+  if (!mf) return j.playabilityStatus?.status === 'ERROR' ? { gone: true } : null;
+  return { ac: Array.isArray(mf.availableCountries) ? mf.availableCountries : null };
 }
 
 // ---------- full upload history (the RSS feed only has the latest 15) ----------
@@ -187,6 +209,7 @@ async function main() {
   const old = await readJson(OUT, { videos: [] });
   const seen = await readJson(SEEN, {});
   const state = await readJson(STATE, { backfilled: {} });
+  const universe = new Set(state.countries || []); // every country code YouTube lists (the biggest list seen)
   const byId = new Map(old.videos.map((v) => [v.id, v]));
   const added = [];
   let okChannels = 0;
@@ -268,11 +291,38 @@ async function main() {
 
   if (!OFFLINE && okChannels === 0) throw new Error('No channel feed could be read; keeping the old list.');
 
+  // country availability for videos not checked yet (newest first, up to GEO per run)
+  if (GEO) {
+    const todo = [...byId.values()].filter((v) => v.x === undefined).sort((a, b) => Date.parse(b.published) - Date.parse(a.published)).slice(0, GEO);
+    const total = todo.length;
+    let checked = 0;
+    const checkedInfo = [];
+    const pool = async () => {
+      for (let v; (v = todo.shift()); ) {
+        try {
+          const g = await geoInfo(v.id);
+          if (g) checkedInfo.push([v, g]);
+        } catch { /* try again next run */ }
+        await sleep(150);
+      }
+    };
+    await Promise.all([pool(), pool(), pool(), pool()]);
+    for (const [, g] of checkedInfo) if (g.ac && g.ac.length > universe.size) g.ac.forEach((c) => universe.add(c));
+    for (const [v, g] of checkedInfo) {
+      if (g.gone) { v.x = '*'; checked++; continue; }
+      if (!g.ac) { v.x = ''; checked++; continue; }
+      const blocked = [...universe].filter((c) => !g.ac.includes(c)).sort();
+      v.x = !blocked.length ? '' : blocked.length <= 120 ? blocked.join(',') : '+' + g.ac.slice().sort().join(',');
+      checked++;
+    }
+    console.log(`Country check: ${checked} of ${total} checked this run, ${[...byId.values()].filter((v) => v.x === undefined).length} still to do`);
+  }
+
   // keep only channels that are still configured, drop very old uploads, cap the size
   const live = new Set(cfg.channels.map((c) => c.id));
   const cutoff = Date.now() - (cfg.retentionDays ?? 365) * 86400000;
   let videos = [...byId.values()]
-    .filter((v) => live.has(v.channelId) && Date.parse(v.published) >= cutoff && titleOk(chById.get(v.channelId), v.title))
+    .filter((v) => v.x !== '*' && live.has(v.channelId) && Date.parse(v.published) >= cutoff && titleOk(chById.get(v.channelId), v.title))
     .sort((a, b) => Date.parse(b.published) - Date.parse(a.published))
     .slice(0, cfg.maxVideos ?? 3000);
 
@@ -280,6 +330,7 @@ async function main() {
     updatedAt: new Date().toISOString(),
     minMinutes: cfg.minMinutes ?? 15,
     count: videos.length,
+    geo: [...new Set(videos.flatMap((v) => (v.x ? v.x.replace('+', '').split(',') : [])))].sort(), // countries that appear in any restriction
     channels: cfg.channels.map((c) => ({ id: c.id, name: c.name })),
     videos,
   };
@@ -292,6 +343,7 @@ async function main() {
   const seenKeys = Object.keys(seen);
   if (seenKeys.length > 20000) for (const k of seenKeys.slice(0, seenKeys.length - 20000)) delete seen[k];
   await writeFile(SEEN, JSON.stringify(seen) + '\n');
+  if (universe.size) state.countries = [...universe].sort();
   await writeFile(STATE, JSON.stringify(state, null, 1) + '\n');
 
   console.log(`\nDone: ${added.length} new, ${videos.length} total -> web/data/videos.json`);

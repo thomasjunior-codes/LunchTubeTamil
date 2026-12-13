@@ -86,15 +86,58 @@
 
   function use(d) {
     data = d;
+    buildCountry();
     buildFilters();
     rebuildDeck();
     paintUpdated();
   }
 
+  // ---------- country: hide videos YouTube blocks where you are ----------
+  // Each video may carry x = '' (everywhere) | 'IN,MY' (blocked there) | '+IN,LK' (only there).
+  function guessCountry() {
+    const saved = store.get('lt.country', null);
+    if (saved) return saved;
+    const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+    if (/^Asia\/(Kolkata|Calcutta)$/.test(tz)) return 'IN';
+    const lang = (navigator.languages || [navigator.language]).map((l) => /-([A-Za-z]{2})$/.exec(l || '')).find(Boolean);
+    return lang ? lang[1].toUpperCase() : 'IN';
+  }
+  let country = guessCountry();
+
+  function playableHere(v) {
+    const x = v.x;
+    if (!x) return true;
+    if (x === '*') return false;
+    if (x[0] === '+') return x.slice(1).split(',').includes(country);
+    return !x.split(',').includes(country);
+  }
+
+  const regionName = (code) => {
+    if (code === 'XX') return 'Somewhere else';
+    try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch { return code; }
+  };
+
+  function buildCountry() {
+    const codes = [...new Set([...(data.geo || []), country])].filter((c) => c !== 'XX');
+    const sel = $('ctrySel');
+    sel.innerHTML = '';
+    codes.sort((a, b) => regionName(a).localeCompare(regionName(b))).forEach((c) => {
+      const o = document.createElement('option');
+      o.value = c; o.textContent = regionName(c);
+      sel.appendChild(o);
+    });
+    const other = document.createElement('option');
+    other.value = 'XX'; other.textContent = 'Somewhere else';
+    sel.appendChild(other);
+    sel.value = codes.includes(country) || country === 'XX' ? country : 'XX';
+    sel.onchange = () => { country = sel.value; store.set('lt.country', country); buildFilters(); rebuildDeck(); };
+    $('ctryRow').hidden = !(data.geo && data.geo.length);
+  }
+
   // ---------- filters / deck ----------
   function filtered() {
     const len = LENGTHS.find((l) => l.key === filters.len) || LENGTHS[0];
-    return data.videos.filter((v) => len.test(minutes(v)) && (filters.channel === 'all' || v.channelId === filters.channel));
+    return data.videos.filter((v) => playableHere(v) && len.test(minutes(v)) && (filters.channel === 'all' || v.channelId === filters.channel));
   }
 
   function buildFilters() {
@@ -109,7 +152,7 @@
     }
     const sel = $('chanSel');
     const counts = {};
-    data.videos.forEach((v) => { counts[v.channelId] = (counts[v.channelId] || 0) + 1; });
+    data.videos.forEach((v) => { if (playableHere(v)) counts[v.channelId] = (counts[v.channelId] || 0) + 1; });
     sel.innerHTML = '<option value="all">All channels</option>';
     for (const c of data.channels.filter((c) => counts[c.id])) {
       const o = document.createElement('option');
@@ -133,10 +176,11 @@
     let fresh = pool.filter((v) => !seen.has(v.id));
     if (!fresh.length && pool.length) { pool.forEach((v) => seen.delete(v.id)); saveSeen(); fresh = pool; }
     deck = shuffle(fresh.slice());
+    const hidden = data.videos.filter((v) => !playableHere(v)).length;
     $('btnRandom').disabled = $('btnBrowse').disabled = !pool.length;
     $('empty').hidden = !!pool.length || !data.videos.length;
     $('count').textContent = pool.length
-      ? `${pool.length} video${pool.length === 1 ? '' : 's'} ready · every one is ${CFG.minMinutes || 15}+ minutes`
+      ? `${pool.length} video${pool.length === 1 ? '' : 's'} ready · every one is ${CFG.minMinutes || 15}+ minutes` + (hidden ? ` · ${hidden} hidden (blocked in ${regionName(country)})` : '')
       : data.videos.length ? '' : 'Loading videos…';
   }
 

@@ -116,3 +116,4 @@ main, section.screen { flex: 1; }
 }
 
 @media (min-width: 700px) { .app { padding-top: 40px; } }
+.sel[hidden], [hidden] { display: none !important; }
