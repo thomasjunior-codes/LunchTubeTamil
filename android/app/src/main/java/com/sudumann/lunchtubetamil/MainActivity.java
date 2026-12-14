@@ -1,12 +1,16 @@
 package com.sudumann.lunchtubetamil;
 
 import android.app.Activity;
+import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -39,10 +43,12 @@ public class MainActivity extends Activity {
     private static final Pattern VIDEO_ID = Pattern.compile("^[A-Za-z0-9_-]{11}$");
 
     private WebView web;
+    private boolean tv;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        tv = detectTv();
         web = buildWebView();
         setContentView(web);
         // keep the page clear of the status bar and gesture bar on Android 15+
@@ -56,10 +62,21 @@ public class MainActivity extends Activity {
         web.loadUrl(START);
     }
 
+    // Android TV / Google TV (or any device with a leanback UI)
+    private boolean detectTv() {
+        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        return (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
+                || getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
     private WebView buildWebView() {
         WebView v = new WebView(this);
         v.setBackgroundColor(Color.rgb(11, 11, 14));
         v.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // the remote's arrow keys must reach the page
+        v.setFocusable(true);
+        v.setFocusableInTouchMode(true);
+        v.requestFocus();
 
         WebSettings s = v.getSettings();
         s.setJavaScriptEnabled(true);
@@ -155,10 +172,18 @@ public class MainActivity extends Activity {
 
     private final class Bridge {
         @JavascriptInterface
+        public boolean isTv() {
+            return tv;
+        }
+
+        @JavascriptInterface
         public void openVideo(String id) {
             // only a plain 11-character video id is accepted, never a free-form address
             if (id == null || !VIDEO_ID.matcher(id).matches()) return;
-            open("https://www.youtube.com/watch?v=" + id);
+            String https = "https://www.youtube.com/watch?v=" + id;
+            // on a TV the YouTube TV app listens for vnd.youtube:, so try that first
+            if (tv) open("vnd.youtube:" + id, https);
+            else open(https);
         }
 
         @JavascriptInterface
@@ -166,14 +191,21 @@ public class MainActivity extends Activity {
             open(PRIVACY_URL);
         }
 
-        private void open(String url) {
+        // try each address in turn; say so on screen if nothing on the device can open any of them
+        private void open(String... urls) {
             runOnUiThread(() -> {
-                try {
-                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(i); // YouTube app if installed, else the browser
-                } catch (ActivityNotFoundException ignored) {
-                    // nothing on the device can open it
+                for (String url : urls) {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i); // YouTube app if installed, else the browser
+                        return;
+                    } catch (ActivityNotFoundException ignored) {
+                        // try the next one
+                    }
+                }
+                if (web != null) {
+                    web.evaluateJavascript("window.__toast && window.__toast('Could not open YouTube. Is the YouTube app installed?')", null);
                 }
             });
         }
@@ -192,6 +224,22 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("(window.__androidBack && window.__androidBack()) ? 1 : 0", r -> {
             if (!"1".equals(r)) moveTaskToBack(true);
         });
+    }
+
+    // remote control: Play/Pause = go / watch, Fast-forward / Rewind = next / previous video (TV only)
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (tv && web != null && event.getRepeatCount() == 0) {
+            String k = null;
+            if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) k = "play";
+            else if (keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) k = "next";
+            else if (keyCode == KeyEvent.KEYCODE_MEDIA_REWIND || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) k = "prev";
+            if (k != null) {
+                web.evaluateJavascript("window.__tvKey && window.__tvKey('" + k + "')", null);
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override

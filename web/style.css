@@ -75,7 +75,7 @@ main, section.screen { flex: 1; }
 
 /* browse card */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.thumbwrap { position: relative; display: block; aspect-ratio: 16 / 9; background: #000; }
+.thumbwrap { color: #fff; position: relative; display: block; aspect-ratio: 16 / 9; background: #000; }
 .thumbwrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumbwrap .dur {
   position: absolute; right: 10px; bottom: 10px; background: rgba(0, 0, 0, .8);
@@ -117,3 +117,98 @@ main, section.screen { flex: 1; }
 
 @media (min-width: 700px) { .app { padding-top: 40px; } }
 .sel[hidden], [hidden] { display: none !important; }
+
+/* ================= TV (Android TV / Google TV): big, high-contrast, remote friendly ================= */
+.hint, .pick, .picker { display: none; }
+.tv { font-size: 21px; }
+.tv body { overflow-x: hidden; }
+.tv .app { max-width: 1180px; padding: 36px 72px 28px; } /* keeps clear of the TV's overscan edge */
+.tv .top { padding-bottom: 18px; }
+.tv .logo { width: 56px; height: 56px; border-radius: 16px; font-size: 26px; }
+.tv h1 { font-size: 1.6rem; }
+.tv .hello { font-size: 1rem; }
+
+/* the highlight: unmistakable from the couch */
+.tv :focus { outline: none; }
+.tv button:focus, .tv a:focus {
+  outline: 4px solid #fff; outline-offset: 3px;
+  box-shadow: 0 0 0 9px rgba(236, 28, 46, .6), 0 14px 34px rgba(0, 0, 0, .55);
+  position: relative; z-index: 2;
+}
+.tv .big:focus, .tv .act:focus { transform: scale(1.03); }
+.tv .chip:focus { transform: scale(1.06); }
+.tv button, .tv a { cursor: default; transition: transform .1s; }
+
+/* home: buttons + filters on the left, the video preview on the right */
+.tv #home.active { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr); grid-template-rows: auto auto auto 1fr; gap: 6px 44px; align-items: start; }
+.tv #home .hello { grid-column: 1 / -1; margin: 0 2px 8px; }
+.tv #home .big { grid-column: 1; margin-bottom: 14px; padding: 22px 24px; }
+.tv .big .ico { font-size: 2.3rem; }
+.tv .big b { font-size: 1.3rem; }
+.tv .big small { font-size: .9rem; }
+.tv .filters { grid-column: 1; grid-row: 4; margin-top: 8px; gap: 14px; grid-template-columns: 1fr 1fr; }
+.tv .filters .chips { grid-column: 1 / -1; gap: 10px; }
+.tv .chip { padding: 11px 18px; font-size: .95rem; }
+.tv .sel { flex-direction: column; align-items: stretch; gap: 6px; font-size: .9rem; min-width: 0; }
+.tv .sel select { display: none; }
+.tv .pick {
+  display: block; width: 100%; text-align: left; font: inherit; font-size: 1rem; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tv .pick::after { content: '▾'; float: right; color: var(--muted); }
+.tv .pick:disabled { opacity: .5; }
+
+/* the preview panel (right side): a placeholder for Surprise me, the video when "Show me one first" is highlighted */
+.tvprev { display: none; }
+.tv .tvprev { display: block; grid-column: 2; grid-row: 2 / span 3; }
+.tv .tvp-idle {
+  border: 1px dashed var(--line); border-radius: var(--radius); padding: 56px 36px; text-align: center; color: var(--muted);
+  min-height: 330px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+}
+.tv .tvp-idle .ico { font-size: 4rem; }
+.tv .tvp-idle b { color: var(--text); font-size: 1.5rem; }
+.tv .tvp-idle p { margin: 6px 0 0; font-size: 1.05rem; }
+.tv .tvp-idle .sub { font-size: .9rem; opacity: .8; }
+.tv .tvp-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.tv .tvp-card .meta { padding: 14px 20px 16px; }
+.tv .tvp-card h2 { font-size: 1.15rem; margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tv .tvnav { display: flex; justify-content: space-between; margin: 10px 0 0; color: var(--muted); font-size: .9rem; }
+.tv .tvnav span:nth-child(2) { color: var(--text); }
+
+/* thumbnail screen: picture on the left, big buttons on the right */
+.tv #browse.active { display: grid; grid-template-columns: 1.7fr 1fr; gap: 36px; align-items: start; }
+.tv #browse .card { grid-column: 1; grid-row: 1 / span 3; }
+.tv .meta { padding: 18px 22px 22px; }
+.tv .meta h2 { font-size: 1.25rem; }
+.tv .chan { font-size: 1rem; }
+.tv .cap { font-size: .95rem; }
+.tv .actions { grid-column: 2; grid-template-columns: 1fr; margin-top: 0; gap: 18px; }
+.tv .act { padding: 26px 14px; font-size: 1.2rem; border-radius: 16px; }
+.tv .act.go { order: -1; } /* Watch first: it is where the highlight starts */
+.tv #browse .link {
+  grid-column: 2; margin: 0; padding: 22px 14px; font-size: 1.1rem; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--panel); color: var(--text);
+}
+.tv .thumbwrap .play { width: 84px; height: 84px; font-size: 34px; }
+
+.tv .foot { margin-top: 18px; padding-top: 12px; font-size: .8rem; }
+.tv .foot img.sudu { height: 18px; }
+.tv .foot a { padding: 6px 10px; border-radius: 8px; display: inline-block; }
+.tv .toast { font-size: 1.1rem; padding: 14px 22px; }
+
+/* hint line */
+.tv .hint { display: block; text-align: center; color: var(--muted); font-size: .85rem; margin: 14px 0 0; letter-spacing: .3px; }
+
+/* list picker */
+.tv .picker { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .82); display: grid; place-items: center; }
+.tv .picker[hidden] { display: none; }
+.tv .pbox { width: min(720px, 82vw); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 26px 28px 20px; }
+.tv .pbox h3 { margin: 0 0 14px; font-size: 1.2rem; }
+.tv .plist { max-height: 56vh; overflow-y: auto; display: grid; gap: 10px; padding: 10px 6px; }
+.tv .opt {
+  text-align: left; font: inherit; font-size: 1.1rem; color: var(--text); background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px;
+}
+.tv .opt.on { border-color: var(--red); }
+.tv .opt.on::before { content: '✓  '; color: var(--red); font-weight: 700; }

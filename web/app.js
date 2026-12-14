@@ -171,23 +171,28 @@
     return a;
   }
 
-  function rebuildDeck() {
+  // TV: a preview on the home screen (history so ◀ goes back to the last video)
+  const tvp = { hist: [], pos: -1 };
+
+  function rebuildDeck(reset = true) {
     const pool = filtered();
     let fresh = pool.filter((v) => !seen.has(v.id));
     if (!fresh.length && pool.length) { pool.forEach((v) => seen.delete(v.id)); saveSeen(); fresh = pool; }
     deck = shuffle(fresh.slice());
+    if (reset) { tvp.hist = []; tvp.pos = -1; }
     const hidden = data.videos.filter((v) => !playableHere(v)).length;
     $('btnRandom').disabled = $('btnBrowse').disabled = !pool.length;
     $('empty').hidden = !!pool.length || !data.videos.length;
     $('count').textContent = pool.length
       ? `${pool.length} video${pool.length === 1 ? '' : 's'} ready · every one is ${CFG.minMinutes || 15}+ minutes` + (hidden ? ` · ${hidden} hidden (blocked in ${regionName(country)})` : '')
       : data.videos.length ? '' : 'Loading videos…';
+    if (reset) document.dispatchEvent(new Event('lt:update')); // TV mode repaints its pickers
   }
 
   const saveSeen = () => store.set('lt.seen', [...seen].slice(-1500));
 
   function nextVideo() {
-    if (!deck.length) rebuildDeck();
+    if (!deck.length) rebuildDeck(false);
     const v = deck.shift() || null;
     return v;
   }
@@ -212,6 +217,7 @@
   function show(id) {
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
     window.scrollTo(0, 0);
+    document.dispatchEvent(new CustomEvent('lt:screen', { detail: id }));
   }
 
   function showCard(v) {
@@ -265,6 +271,42 @@
     link.hidden = false; paint();
     link.onclick = (e) => { e.preventDefault(); T.setOn(!T.isOn()); paint(); };
   }
+
+  // used by tv.js: dir +1 = next video, -1 = previous; returns the video now showing (or null)
+  function tvPaint() {
+    const v = tvp.hist[tvp.pos];
+    if (!v) return null;
+    $('tvThumb').src = v.thumb;
+    $('tvThumb').alt = v.title;
+    $('tvDur').textContent = fmtDur(v.durationSec);
+    $('tvTitle').textContent = v.title;
+    $('tvChan').textContent = v.channel;
+    $('tvPos').textContent = tvp.pos + 1 > 1 ? `video ${tvp.pos + 1}` : '';
+    return v;
+  }
+
+  window.__lt = {
+    current: () => tvp.hist[tvp.pos] || null,
+    step(dir) {
+      if (dir < 0) {
+        if (tvp.pos > 0) { tvp.pos--; return tvPaint(); }
+        return this.current();
+      }
+      if (tvp.pos < tvp.hist.length - 1) { tvp.pos++; return tvPaint(); }
+      const cur = this.current();
+      const v = nextVideo();
+      if (!v) return cur;
+      if (cur) { seen.add(cur.id); saveSeen(); track('skip', 'browse', cur.id); }
+      tvp.hist.push(v);
+      if (tvp.hist.length > 60) tvp.hist.shift();
+      tvp.pos = tvp.hist.length - 1;
+      track('show', 'browse', v.id);
+      return tvPaint();
+    },
+    watch() { const v = this.current(); if (v) openVideo(v, 'browse'); },
+  };
+
+  window.__toast = toast; // the Android side shows messages here (e.g. no YouTube app found)
 
   // Android back button: true = handled here, false = let the app step aside
   window.__androidBack = () => {

@@ -4,9 +4,14 @@
     <!-- loads the daily video list and the thumbnails -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- runs on phones and on Android TV / Google TV; a touchscreen is not needed (remote control works) -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/tv_banner"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Lunch"
         android:allowBackup="false"
@@ -23,6 +28,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
     </application>

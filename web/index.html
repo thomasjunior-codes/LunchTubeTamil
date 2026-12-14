@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#0b0b0e">
 <title>Lunch Tube Tamil</title>
 <link rel="stylesheet" href="style.css">
+<script>
+// TV mode: the Android app says so (Android TV / Google TV); ?tv=1 previews it in a browser
+(function () {
+  var n = window.LunchTube, q = /[?&]tv=1/.test(location.search);
+  if (q || (n && n.isTv && n.isTv())) document.documentElement.className += ' tv';
+})();
+</script>
 </head>
 <body>
 <div class="app">
@@ -33,6 +40,28 @@
       <span class="ico">🖼️</span>
       <span class="txt"><b>Show me one first</b><small>See the thumbnail, then decide</small></span>
     </button>
+
+    <!-- TV only: the video preview sits right here on the home screen -->
+    <aside id="tvPreview" class="tvprev" aria-live="polite">
+      <div id="tvIdle" class="tvp-idle">
+        <span class="ico">🎲</span>
+        <b>Surprise me</b>
+        <p>Press OK and a random video opens in YouTube.</p>
+        <p class="sub">Or press ▼ to look at videos first.</p>
+      </div>
+      <div id="tvCard" class="tvp-card" hidden>
+        <div class="thumbwrap">
+          <img id="tvThumb" alt="" referrerpolicy="no-referrer">
+          <span class="dur" id="tvDur"></span>
+          <span class="play" aria-hidden="true">▶</span>
+        </div>
+        <div class="meta">
+          <h2 id="tvTitle"></h2>
+          <p class="chan" id="tvChan"></p>
+          <p class="tvnav"><span>◀ previous</span><span id="tvPos"></span><span>next ▶</span></p>
+        </div>
+      </div>
+    </aside>
 
     <section class="filters" aria-label="Filters">
       <div class="chips" id="lenChips" role="group" aria-label="Length"></div>
@@ -70,6 +99,8 @@
 
   <p id="empty" class="empty" hidden>No videos match these filters.</p>
 
+  <p id="hint" class="hint" hidden></p>
+
   <footer class="foot">
     <img class="sudu" src="assets/sudumann-light.svg" alt="SUDUMANN">
     <p>A SUDUMANN app · <span id="updated"></span></p>
@@ -80,10 +111,20 @@
 
 <div id="toast" class="toast" role="status" hidden></div>
 
+<!-- TV remote: list picker that replaces the drop-down menus -->
+<div id="picker" class="picker" hidden>
+  <div class="pbox" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+    <h3 id="pTitle"></h3>
+    <div id="pList" class="plist"></div>
+    <p class="hint">OK to choose · Back to close</p>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script src="config.local.js"></script>
 <script src="keys.js"></script>
 <script src="telemetry.js"></script>
 <script src="app.js"></script>
+<script src="tv.js"></script>
 </body>
 </html>
