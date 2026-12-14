@@ -16,9 +16,10 @@ on:
       backfill:
         description: 'Rescan the last N uploads of every channel (0 = only the newest; new channels are always scanned in full automatically)'
         default: '0'
-      geo:
-        description: 'Check country availability of up to N unchecked videos (blank = 2500 per run; use 6000 to finish the whole library in one go)'
-        default: ''
+      recheck:
+        description: 'Re-verify country availability of EVERY video now (otherwise this happens once a month, in the scheduled run)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -44,11 +45,13 @@ jobs:
       - name: Collect new videos
         env:
           BACKFILL: ${{ inputs.backfill }}
-          GEO: ${{ inputs.geo }}
+          RECHECK: ${{ inputs.recheck }}
+          EVENT: ${{ github.event_name }}
         run: |
           args=""
           [ -n "$BACKFILL" ] && [ "$BACKFILL" != "0" ] && args="$args --backfill=$BACKFILL"
-          [ -n "$GEO" ] && args="$args --geo=$GEO"
+          [ "$RECHECK" = "true" ] && args="$args --recheck"
+          [ "$EVENT" = "schedule" ] && args="$args --recheck-monthly"
           node fetcher/fetch-videos.mjs $args
       - name: Commit the refreshed list
         run: |

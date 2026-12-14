@@ -33,6 +33,8 @@ The first run takes a few minutes (it checks every video's length); later runs o
 
 **When it runs on GitHub** (workflow *Update video library*): on every push to `main`, every day at 06:00 IST, and on demand (Actions → Run workflow). It adds the newest uploads, prunes anything the title filters now reject, commits the refreshed list as `lunchtube-bot` and redeploys the site, so `git pull` before your next push. A channel added to `channels.json` is scanned through its whole upload history automatically on its first run (`fetcher/state.json` remembers which channels are done). To rescan everything, run the workflow manually with `backfill` = 2500.
 
+**Country availability** (some videos say "not available in your country"): every new video is checked once, as it is added, and the app hides videos blocked in the country chosen in its footer. Videos already checked are not checked again on pushes or daily runs; the scheduled run re-verifies the whole library once a month (the first run each month), printing a progress line every 200 videos. To re-verify everything right now, run the workflow manually with `recheck` ticked. The first run after this was introduced checks the existing unchecked backlog once.
+
 The app downloads the list from `dataUrl` in `web/config.js` (GitHub Pages, HTTPS only) when it opens, keeps the last copy it got, and falls back to the list bundled in the APK when offline.
 
 ## Publishing on GitHub (one-time)

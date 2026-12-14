@@ -25,12 +25,20 @@ const STATE = join(ROOT, 'fetcher', 'state.json'); // which channels already had
 const AUTO_DEEP = 2500; // new channels get this many past uploads scanned automatically
 const SEEN = join(ROOT, 'fetcher', 'seen.json'); // id -> seconds, for videos that were too short/long
 const VERBOSE = process.argv.includes('--verbose');
-const GEO = (() => { // how many not-yet-checked videos get their country availability checked per run
-  const a = process.argv.find((x) => x.startsWith('--geo'));
-  if (a) return Number(a.split('=')[1]) || 2500;
-  return process.argv.includes('--offline') ? 0 : 2500;
-})();
+const argVal = (name) => {
+  const a = process.argv.find((x) => x === name || x.startsWith(name + '='));
+  return a ? a.split('=')[1] ?? true : null;
+};
+// Country availability (see geoInfo): every run checks only videos that were never checked (= the new ones).
+// Every video is re-verified once a month: by the scheduled run (--recheck-monthly), or on request (--recheck).
+const GEO_CAP = Number(argVal('--geo')) || Infinity; // optional cap on checks per run
+const RECHECK_NOW = process.argv.includes('--recheck');
+const RECHECK_MONTHLY = process.argv.includes('--recheck-monthly');
+const MONTH = new Date().toISOString().slice(0, 7); // '2026-12'
+const MONTH_NO = Number(MONTH.slice(2, 4) + MONTH.slice(5, 7)); // 2612: stored per video as k
+const PROGRESS_EVERY = 200;
 const OFFLINE = process.argv.includes('--offline'); // no network: just re-apply the filters to the saved list
+const GEO_ENABLED = !OFFLINE || argVal('--geo') !== null || RECHECK_NOW;
 const BACKFILL = (() => {
   const a = process.argv.find((x) => x.startsWith('--backfill'));
   return a ? Number(a.split('=')[1]) || 600 : 0;
@@ -291,31 +299,40 @@ async function main() {
 
   if (!OFFLINE && okChannels === 0) throw new Error('No channel feed could be read; keeping the old list.');
 
-  // country availability for videos not checked yet (newest first, up to GEO per run)
-  if (GEO) {
-    const todo = [...byId.values()].filter((v) => v.x === undefined).sort((a, b) => Date.parse(b.published) - Date.parse(a.published)).slice(0, GEO);
+  // country availability: videos never checked (new ones) every run; every video once a month
+  const recheckDue = RECHECK_NOW || (RECHECK_MONTHLY && state.geoMonth !== MONTH);
+  if (GEO_ENABLED) {
+    const needs = (v) => v.x === undefined || (recheckDue && v.k !== MONTH_NO);
+    const todo = [...byId.values()].filter(needs).sort((a, b) => Date.parse(b.published) - Date.parse(a.published)).slice(0, GEO_CAP);
     const total = todo.length;
-    let checked = 0;
+    if (total) console.log(`Country check: ${total} video(s) to check${recheckDue ? ' (monthly re-verification)' : ''}`);
     const checkedInfo = [];
+    const t0 = Date.now();
+    let tried = 0;
     const pool = async () => {
       for (let v; (v = todo.shift()); ) {
         try {
           const g = await geoInfo(v.id);
           if (g) checkedInfo.push([v, g]);
         } catch { /* try again next run */ }
+        if (++tried % PROGRESS_EVERY === 0) console.log(`  country check: ${tried}/${total} videos, ${Math.round((Date.now() - t0) / 60000)} min`);
         await sleep(150);
       }
     };
     await Promise.all([pool(), pool(), pool(), pool()]);
     for (const [, g] of checkedInfo) if (g.ac && g.ac.length > universe.size) g.ac.forEach((c) => universe.add(c));
+    let checked = 0;
     for (const [v, g] of checkedInfo) {
-      if (g.gone) { v.x = '*'; checked++; continue; }
-      if (!g.ac) { v.x = ''; checked++; continue; }
+      checked++;
+      v.k = MONTH_NO;
+      if (g.gone) { v.x = '*'; continue; }
+      if (!g.ac) { v.x = ''; continue; }
       const blocked = [...universe].filter((c) => !g.ac.includes(c)).sort();
       v.x = !blocked.length ? '' : blocked.length <= 120 ? blocked.join(',') : '+' + g.ac.slice().sort().join(',');
-      checked++;
     }
-    console.log(`Country check: ${checked} of ${total} checked this run, ${[...byId.values()].filter((v) => v.x === undefined).length} still to do`);
+    const left = [...byId.values()].filter(needs).length;
+    if (total) console.log(`Country check: ${checked} of ${total} checked, ${left} still to do`);
+    if (recheckDue && !left) state.geoMonth = MONTH; // this month's re-verification is complete
   }
 
   // keep only channels that are still configured, drop very old uploads, cap the size
@@ -334,10 +351,16 @@ async function main() {
     channels: cfg.channels.map((c) => ({ id: c.id, name: c.name })),
     videos,
   };
-  await mkdir(dirname(OUT), { recursive: true });
-  await writeFile(OUT, JSON.stringify(out) + '\n');
-  await mkdir(dirname(PUBLISHED), { recursive: true });
-  await writeFile(PUBLISHED, JSON.stringify(out) + '\n');
+  // nothing new, nothing removed, nothing re-checked differently: leave the files (and their "updated" date) alone
+  const same = (a, b) => JSON.stringify({ ...a, updatedAt: '' }) === JSON.stringify({ ...b, updatedAt: '' });
+  if (same(old, out)) {
+    console.log('No library changes.');
+  } else {
+    await mkdir(dirname(OUT), { recursive: true });
+    await writeFile(OUT, JSON.stringify(out) + '\n');
+    await mkdir(dirname(PUBLISHED), { recursive: true });
+    await writeFile(PUBLISHED, JSON.stringify(out) + '\n');
+  }
 
   // forget "seen" entries for videos that dropped out of any feed long ago
   const seenKeys = Object.keys(seen);
