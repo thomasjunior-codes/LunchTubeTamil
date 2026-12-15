@@ -4,6 +4,7 @@
 // Remote:  arrows move a clear highlight   OK picks
 //   Surprise me (highlighted at start): OK = random video in YouTube
 //   Show me one first: highlight it and the video shows right there; ◀ ▶ = previous / next video, OK = watch
+//   ▲ on "Surprise me" opens Explore: a grid of videos like the YouTube home page (OK = watch, Back = home)
 //   Play = go / watch   Fast-forward / Rewind = next / previous video
 (() => {
   'use strict';
@@ -15,13 +16,15 @@
   let picker = null; // { opener } while the list picker is open
 
   const lt = () => window.__lt;
+  const onExplore = () => $('explore').classList.contains('active');
   const onPreview = () => document.activeElement === $('btnBrowse'); // "Show me one first" is highlighted
 
   // ---------- focus ----------
   function focusEl(el) {
-    if (!el) return;
+    if (!el) return false;
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    el.scrollIntoView({ block: el.classList.contains('ex') ? 'center' : 'nearest', inline: 'nearest' });
+    return true;
   }
 
   function candidates() {
@@ -65,7 +68,7 @@
       const score = Math.max(0, gap) + (overlap ? Math.abs(cb - ca) * 0.3 : 200 + crossGap * 3 + Math.abs(cb - ca));
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    if (best) focusEl(best);
+    return best ? focusEl(best) : false; // false = nothing in that direction
   }
 
   // ---------- list picker (replaces the <select> menus, which are awkward with a remote) ----------
@@ -124,8 +127,9 @@
     const h = $('hint');
     h.hidden = false;
     const a = document.activeElement;
+    if (onExplore()) { h.textContent = 'OK  watch on YouTube  ·  ▲ ▼ ◀ ▶  move  ·  Back  home'; return; }
     h.textContent = a === $('btnBrowse') ? '◀ ▶  change video  ·  OK  watch on YouTube'
-      : a === $('btnRandom') ? 'OK  play a random video  ·  ▼  look at videos first'
+      : a === $('btnRandom') ? 'OK  play a random video  ·  ▼  look at videos first  ·  ▲  explore'
       : 'Use ▲ ▼ ◀ ▶ to move  ·  OK to choose';
   }
 
@@ -147,6 +151,7 @@
   // ---------- events from app.js ----------
   document.addEventListener('lt:update', () => {
     repaint.forEach((p) => p());
+    exList = null;
     const cur = document.activeElement;
     if (!picker && (!cur || cur === document.body || cur.disabled)) focusEl(preferred(candidates()));
     paintHint();
@@ -155,7 +160,7 @@
 
   // on a TV the thumbnail screen is never used: the preview lives on the home screen
   $('btnBrowse').onclick = () => lt().watch();
-  $('btnBrowse').querySelector('small').textContent = 'Flip through videos with ◀ ▶, OK to watch';
+  $('btnBrowse').querySelector('small').textContent = 'Flip with ◀ ▶, OK to watch';
 
   // make sure something is highlighted from the start, even if the TV's WebView took a moment to get focus
   let tries = 0;
@@ -164,6 +169,79 @@
     if ((a && a !== document.body && !a.disabled) || ++tries > 25) return clearInterval(starter);
     if (!picker) focusEl(preferred(candidates()));
   }, 300);
+
+  // ---------- Explore: a grid like the YouTube home page ----------
+  const PAGE = 24, MAX = 300; // cards added per step / most cards on the page
+  let exList = null, exShown = 0, exLast = null;
+
+  function exCard(v) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ex';
+    b.dataset.id = v.id;
+    const th = document.createElement('span');
+    th.className = 'th';
+    const img = document.createElement('img');
+    img.src = v.thumb; img.alt = ''; img.referrerPolicy = 'no-referrer';
+    const dur = document.createElement('span');
+    dur.className = 'dur';
+    const m = Math.round(v.durationSec / 60);
+    dur.textContent = m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
+    th.append(img, dur);
+    const t = document.createElement('span');
+    t.className = 't'; t.textContent = v.title;
+    const c = document.createElement('span');
+    c.className = 'c'; c.textContent = v.channel;
+    b.append(th, t, c);
+    b.onclick = () => lt().open(v.id);
+    return b;
+  }
+
+  function exMore() {
+    if (!exList) return;
+    const end = Math.min(exShown + PAGE, exList.length, MAX);
+    if (end <= exShown) return;
+    const frag = document.createDocumentFragment();
+    for (let i = exShown; i < end; i++) frag.appendChild(exCard(exList[i]));
+    $('exGrid').appendChild(frag);
+    exShown = end;
+  }
+
+  function exBuild() {
+    exList = lt().exploreList();
+    exShown = 0; exLast = null;
+    $('exGrid').innerHTML = '';
+    $('exCount').textContent = `${exList.length} video${exList.length === 1 ? '' : 's'} · shuffled for you`;
+    exMore();
+  }
+
+  function openExplore() {
+    if (!exList) exBuild();
+    if (!exList.length) return;
+    lt().show('explore');
+  }
+
+  // scrolled near the end: add more cards
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (!el.classList || !el.classList.contains('ex')) return;
+    exLast = el.dataset.id;
+    const i = Array.prototype.indexOf.call($('exGrid').children, el);
+    if (i >= exShown - 8) exMore();
+  });
+
+  document.addEventListener('lt:screen', (e) => {
+    root.classList.toggle('on-explore', e.detail === 'explore');
+    paintHint();
+    setTimeout(() => {
+      if (e.detail === 'explore') {
+        const grid = $('exGrid');
+        focusEl([...grid.children].find((c) => c.dataset.id === exLast) || grid.firstElementChild);
+      } else if (e.detail === 'home') {
+        focusEl($('btnRandom'));
+      }
+    }, 30);
+  });
 
   // ---------- remote keys ----------
   const DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -176,7 +254,9 @@
         lt().step(e.key === 'ArrowRight' ? 1 : -1);
         return;
       }
-      move(DIRS[e.key]);
+      const moved = move(DIRS[e.key]);
+      // nothing above "Surprise me": ▲ opens Explore
+      if (!moved && e.key === 'ArrowUp' && !picker && !onExplore()) openExplore();
       return;
     }
     // (the Android Back button comes through MainActivity -> __androidBack; Escape/Backspace are for keyboards)
@@ -193,7 +273,11 @@
 
   // Back: close the list first, then the usual
   const appBack = window.__androidBack;
-  window.__androidBack = () => closePicker() || (appBack ? appBack() : false);
+  window.__androidBack = () => {
+    if (closePicker()) return true;
+    if (onExplore()) { lt().show('home'); return true; }
+    return appBack ? appBack() : false;
+  };
 
   paintHint();
 })();

@@ -304,6 +304,13 @@
       return tvPaint();
     },
     watch() { const v = this.current(); if (v) openVideo(v, 'browse'); },
+    // Explore page: every video that passes the filters, unseen ones first, each group shuffled
+    exploreList() {
+      const pool = filtered();
+      return shuffle(pool.filter((v) => !seen.has(v.id))).concat(shuffle(pool.filter((v) => seen.has(v.id))));
+    },
+    open(id) { const v = data.videos.find((x) => x.id === id); if (v) openVideo(v, 'browse'); },
+    show,
   };
 
   window.__toast = toast; // the Android side shows messages here (e.g. no YouTube app found)

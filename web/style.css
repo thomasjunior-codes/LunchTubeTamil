@@ -212,3 +212,37 @@ main, section.screen { flex: 1; }
 }
 .tv .opt.on { border-color: var(--red); }
 .tv .opt.on::before { content: '✓  '; color: var(--red); font-weight: 700; }
+
+/* ---- TV: "▲ Explore" tab and the Explore grid: 4 columns x 3 rows on screen, sized from the screen height ---- */
+.extab { display: none; }
+.tv .top { display: flex; align-items: center; justify-content: space-between; }
+.tv .extab {
+  display: inline-block; padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: .85rem; background: var(--panel); letter-spacing: .3px;
+}
+.tv.on-explore .top, .tv.on-explore .foot { display: none; }
+.tv.on-explore .app { max-width: none; padding: 1.6vh 4vw 0; }
+.tv #explore.active { display: block; }
+.exhead { display: flex; align-items: baseline; justify-content: space-between; margin: 0 1vh 1.2vh; font-size: min(22px, 3vh); }
+.exhead h2 { margin: 0; font-size: 1.4em; }
+.excount { color: var(--muted); font-size: .8em; }
+.exgrid {
+  font-size: min(21px, 2.4vh);
+  --exw: min(28vh, calc((100vw - 8vw) / 4 - 2.4vh));
+  display: grid; grid-template-columns: repeat(4, var(--exw)); justify-content: center; gap: 2.2vh 2.2vh;
+  padding: 1vh 1vh 10vh;
+}
+.tv .ex {
+  display: block; text-align: left; background: none; border: 0; padding: 0; margin: 0; color: var(--text);
+  font: inherit; border-radius: .8em; min-width: 0;
+}
+.ex .th { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: .8em; overflow: hidden; background: #000; }
+.ex .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ex .dur { position: absolute; right: .5em; bottom: .5em; background: rgba(0, 0, 0, .82); padding: .1em .5em; border-radius: .35em; font-size: .75em; font-weight: 600; color: #fff; }
+.ex .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: .5em .2em 0; font-size: .9em; line-height: 1.3; font-weight: 600; }
+.ex .c { display: block; margin: .2em .2em 0; color: var(--muted); font-size: .78em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv .ex:focus { transform: scale(1.05); }
+.tv .ex:focus .th { box-shadow: 0 0 0 .22em #fff; }
+.tv button.ex:focus { outline: none; box-shadow: none; }
+.tv ::-webkit-scrollbar { display: none; }
+.tv.on-explore .hint { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: 1vh 0 1.2vh; background: rgba(11, 11, 14, .94); z-index: 5; }

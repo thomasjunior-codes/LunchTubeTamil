@@ -181,8 +181,9 @@ public class MainActivity extends Activity {
             // only a plain 11-character video id is accepted, never a free-form address
             if (id == null || !VIDEO_ID.matcher(id).matches()) return;
             String https = "https://www.youtube.com/watch?v=" + id;
-            // on a TV the YouTube TV app listens for vnd.youtube:, so try that first
-            if (tv) open("vnd.youtube:" + id, https);
+            // the normal watch link first (this is what opens the exact video in the YouTube app, phone or TV);
+            // vnd.youtube:// is only a fallback for a TV whose YouTube app does not take the web link
+            if (tv) open(https, "vnd.youtube://" + id);
             else open(https);
         }
 
