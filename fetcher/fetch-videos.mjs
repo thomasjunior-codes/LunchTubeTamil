@@ -23,6 +23,7 @@ const OUT = join(ROOT, 'web', 'data', 'videos.json');
 const PUBLISHED = join(ROOT, 'docs', 'library', 'videos.json'); // what the app downloads (GitHub Pages)
 const STATE = join(ROOT, 'fetcher', 'state.json'); // which channels already had their full history scanned
 const AUTO_DEEP = 2500; // new channels get this many past uploads scanned automatically
+const BLOCKED = join(ROOT, 'fetcher', 'blocked.json'); // id -> 1: videos YouTube does not play in the home country; never listed, never re-checked
 const SEEN = join(ROOT, 'fetcher', 'seen.json'); // id -> seconds, for videos that were too short/long
 const VERBOSE = process.argv.includes('--verbose');
 const argVal = (name) => {
@@ -37,6 +38,7 @@ const RECHECK_MONTHLY = process.argv.includes('--recheck-monthly');
 const MONTH = new Date().toISOString().slice(0, 7); // '2026-12'
 const MONTH_NO = Number(MONTH.slice(2, 4) + MONTH.slice(5, 7)); // 2612: stored per video as k
 const PROGRESS_EVERY = 200;
+const GEO_MINUTES = Number(argVal('--geo-minutes')) || 25; // the country check stops starting new videos after this long; what is left continues next run
 const OFFLINE = process.argv.includes('--offline'); // no network: just re-apply the filters to the saved list
 const GEO_ENABLED = !OFFLINE || argVal('--geo') !== null || RECHECK_NOW;
 const BACKFILL = (() => {
@@ -56,7 +58,7 @@ async function getText(url, tries = 4) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url, { headers: HEADERS });
+      const r = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) }); // a stalled connection must never hang the run
       if (r.ok) return await r.text();
       last = new Error(`HTTP ${r.status} for ${url}`);
       if (r.status === 404) break; // retrying will not help
@@ -192,6 +194,7 @@ async function* uploadPages(channelId, maxVideos) {
           method: 'POST',
           headers: { ...HEADERS, 'content-type': 'application/json' },
           body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver, hl: 'en', gl: 'IN' } }, continuation: page.token }),
+          signal: AbortSignal.timeout(20000),
         });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const j = await r.json();
@@ -215,7 +218,11 @@ async function main() {
   const chById = new Map(cfg.channels.map((c) => [c.id, c]));
 
   const old = await readJson(OUT, { videos: [] });
+  const oldJson = JSON.stringify({ ...old, updatedAt: '' }); // snapshot before anything below changes the (shared) video objects
   const seen = await readJson(SEEN, {});
+  const blocked = await readJson(BLOCKED, {});
+  const HOME = cfg.homeCountry || 'IN'; // videos that do not play here are removed from the library for good
+  const blockedHome = (x) => x === '*' || (!!x && (x[0] === '+' ? !x.slice(1).split(',').includes(HOME) : x.split(',').includes(HOME)));
   const state = await readJson(STATE, { backfilled: {} });
   const universe = new Set(state.countries || []); // every country code YouTube lists (the biggest list seen)
   const byId = new Map(old.videos.map((v) => [v.id, v]));
@@ -233,7 +240,7 @@ async function main() {
           if (secs < minSec || secs > maxSec) continue;
           st.window++;
           if (!titleOk(ch, v.title)) { st.titleDropped++; if (dropped.length < 3) dropped.push(v.title.slice(0, 70)); continue; }
-          if (byId.has(v.id)) continue;
+          if (byId.has(v.id) || blocked[v.id]) continue;
           byId.set(v.id, { id: v.id, title: v.title, channel: ch.name, channelId: ch.id, published: agoToIso(v.ago) || new Date().toISOString(), durationSec: secs, thumb: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, caption: cleanCaption(v.caption) });
           added.push(byId.get(v.id));
           st.added++;
@@ -264,7 +271,7 @@ async function main() {
     }
     let kept = 0;
     for (const v of entries) {
-      if (!v.id || byId.has(v.id) || seen[v.id] != null || !titleOk(ch, v.title)) continue;
+      if (!v.id || byId.has(v.id) || blocked[v.id] || seen[v.id] != null || !titleOk(ch, v.title)) continue;
       let secs;
       try {
         secs = await lengthSeconds(v.id);
@@ -309,13 +316,18 @@ async function main() {
     const checkedInfo = [];
     const t0 = Date.now();
     let tried = 0;
+    let stopReason = '';
     const pool = async () => {
-      for (let v; (v = todo.shift()); ) {
+      for (let v; !stopReason && (v = todo.shift()); ) {
         try {
           const g = await geoInfo(v.id);
           if (g) checkedInfo.push([v, g]);
         } catch { /* try again next run */ }
-        if (++tried % PROGRESS_EVERY === 0) console.log(`  country check: ${tried}/${total} videos, ${Math.round((Date.now() - t0) / 60000)} min`);
+        tried++;
+        if (tried % PROGRESS_EVERY === 0) console.log(`  country check: ${tried}/${total} videos, ${Math.round((Date.now() - t0) / 60000)} min`);
+        // YouTube is not answering (it often throttles servers): give up for this run instead of burning hours
+        if (tried === 40 && !checkedInfo.length) stopReason = 'YouTube gave no answers for the first 40 videos (probably blocking this machine)';
+        if (Date.now() - t0 > GEO_MINUTES * 60000) stopReason = stopReason || `${GEO_MINUTES} minute limit reached`;
         await sleep(150);
       }
     };
@@ -331,9 +343,16 @@ async function main() {
       v.x = !blocked.length ? '' : blocked.length <= 120 ? blocked.join(',') : '+' + g.ac.slice().sort().join(',');
     }
     const left = [...byId.values()].filter(needs).length;
-    if (total) console.log(`Country check: ${checked} of ${total} checked, ${left} still to do`);
+    if (total) console.log(`Country check: ${checked} of ${total} checked, ${left} still to do${stopReason ? ` (stopped: ${stopReason}; the rest continues next run)` : ''}`);
     if (recheckDue && !left) state.geoMonth = MONTH; // this month's re-verification is complete
   }
+
+  // remove videos that do not play in the home country (and remember them so they never come back)
+  let removed = 0;
+  for (const v of [...byId.values()]) {
+    if (v.x !== undefined && blockedHome(v.x)) { blocked[v.id] = 1; byId.delete(v.id); removed++; }
+  }
+  if (removed) console.log(`Removed ${removed} video(s) that do not play in ${HOME}`);
 
   // keep only channels that are still configured, drop very old uploads, cap the size
   const live = new Set(cfg.channels.map((c) => c.id));
@@ -352,8 +371,7 @@ async function main() {
     videos,
   };
   // nothing new, nothing removed, nothing re-checked differently: leave the files (and their "updated" date) alone
-  const same = (a, b) => JSON.stringify({ ...a, updatedAt: '' }) === JSON.stringify({ ...b, updatedAt: '' });
-  if (same(old, out)) {
+  if (JSON.stringify({ ...out, updatedAt: '' }) === oldJson) {
     console.log('No library changes.');
   } else {
     await mkdir(dirname(OUT), { recursive: true });
@@ -366,6 +384,7 @@ async function main() {
   const seenKeys = Object.keys(seen);
   if (seenKeys.length > 20000) for (const k of seenKeys.slice(0, seenKeys.length - 20000)) delete seen[k];
   await writeFile(SEEN, JSON.stringify(seen) + '\n');
+  await writeFile(BLOCKED, JSON.stringify(blocked) + '\n');
   if (universe.size) state.countries = [...universe].sort();
   await writeFile(STATE, JSON.stringify(state, null, 1) + '\n');
 

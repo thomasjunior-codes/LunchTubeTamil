@@ -1,5 +1,6 @@
 {
   "_comment": "Edit this list to add or remove channels. 'id' is the YouTube channel ID (UC...). Videos are kept only if their length is between minMinutes and maxMinutes (maxMinutes keeps full-length films out), their title does not match titleExclude, and - for channels that also post other content - the title matches that channel's optional titleInclude. Both are case-insensitive regular expressions.",
+  "homeCountry": "IN",
   "minMinutes": 15,
   "maxMinutes": 120,
   "retentionDays": 3650,

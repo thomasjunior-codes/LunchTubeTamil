@@ -33,6 +33,7 @@ concurrency:
 
 jobs:
   fetch:
+    timeout-minutes: 180   # a stuck run must not hold the job for GitHub's 6 hours
     runs-on: ubuntu-latest
     environment:
       name: github-pages
