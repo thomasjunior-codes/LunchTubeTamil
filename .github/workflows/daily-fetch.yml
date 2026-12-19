@@ -8,6 +8,7 @@ on:
       - 'docs/library/videos.json'
       - 'fetcher/seen.json'
       - 'fetcher/state.json'
+      - 'fetcher/blocked.json'
       - 'docs/insights.enc.json'
   schedule:
     - cron: '30 0 * * *'    # and every day 00:30 UTC (06:00 IST), before lunch
@@ -33,7 +34,7 @@ concurrency:
 
 jobs:
   fetch:
-    timeout-minutes: 180   # a stuck run must not hold the job for GitHub's 6 hours
+    timeout-minutes: 300   # 2h country check + collecting + a possible re-run; still well under GitHub's 6 hours
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -53,7 +54,8 @@ jobs:
           [ -n "$BACKFILL" ] && [ "$BACKFILL" != "0" ] && args="$args --backfill=$BACKFILL"
           [ "$RECHECK" = "true" ] && args="$args --recheck"
           [ "$EVENT" = "schedule" ] && args="$args --recheck-monthly"
-          node fetcher/fetch-videos.mjs $args
+          # country checks may use up to 2 hours; whatever is not done is saved and continues next run
+          node fetcher/fetch-videos.mjs $args --geo-minutes=120
       - name: Commit the refreshed list
         run: |
           git config user.name "lunchtube-bot"
@@ -62,7 +64,7 @@ jobs:
           # to merge: start again from the newest main and regenerate on top of it (up to 4 tries).
           ok=0
           for attempt in 1 2 3 4; do
-            git add web/data/videos.json docs/library/videos.json fetcher/seen.json fetcher/state.json
+            git add web/data/videos.json docs/library/videos.json fetcher/seen.json fetcher/state.json fetcher/blocked.json
             if git diff --cached --quiet; then echo "No changes"; ok=1; break; fi
             git commit -m "Update video library [skip ci]"
             if git pull --rebase && git push; then ok=1; break; fi
